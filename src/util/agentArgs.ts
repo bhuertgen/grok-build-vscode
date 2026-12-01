@@ -67,28 +67,205 @@ const TOP_LEVEL_VALUE_FLAGS: readonly string[] = [
   '--add-dir',
 ];
 
-/** Add `flag [value]` groups from `src` to `dest`, skipping flags already present. */
-function appendFlagGroups(
-  src: string[],
-  dest: string[],
-  has: (flag: string) => boolean
-): void {
-  for (let i = 0; i < src.length; i++) {
-    const f = src[i];
-    if (!f) {
+/**
+ * Agent-level options that take a value (`grok agent --help`, CLI 1.0.97).
+ * `--plugin-dir` is repeatable; the others error when repeated on 1.0.97.
+ */
+const AGENT_VALUE_FLAGS: readonly string[] = [
+  '-m',
+  '--model',
+  '--reasoning-effort',
+  '--effort',
+  '--agent-profile',
+  '--plugin-dir',
+  '--debug-file',
+  '--leader-socket',
+  '--grok-ws-origin',
+  '--grok-ws-url',
+  '--cli-chat-proxy-base-url',
+  '--xai-api-base-url',
+];
+
+/**
+ * Value flags that may be passed more than once (clap append).
+ * CLI 1.0.97 marks `--plugin-dir` and `--add-dir` repeatable. A second
+ * `--model`, `--sandbox`, or `--debug` is `cannot be used multiple times`
+ * on 1.0.97; last-wins for ordinary flags starts in 1.0.98.
+ */
+const REPEATABLE_VALUE_FLAGS: readonly string[] = [
+  '--plugin-dir',
+  '--add-dir',
+  '--allow',
+  '--allowed-tools',
+  '--allowedTools',
+  '--deny',
+  '--disallowedTools',
+];
+
+/** Spellings that are one clap option. Repeating either errors on 1.0.97. */
+const FLAG_CANONICAL: Readonly<Record<string, string>> = {
+  '-m': '--model',
+  '--model': '--model',
+  '--effort': '--reasoning-effort',
+  '--reasoning-effort': '--reasoning-effort',
+  '--allowed-tools': '--allow',
+  '--allowedTools': '--allow',
+  '--disallowedTools': '--deny',
+};
+
+/** Emitting both aborts CLI 1.0.97 (`cannot be used with`). */
+const FLAG_CONFLICTS: Readonly<Record<string, readonly string[]>> = {
+  '--leader': ['--no-leader'],
+  '--no-leader': ['--leader'],
+};
+
+/** Flags that do not take a value. The following token is a separate argument. */
+const KNOWN_BOOLEAN_FLAGS: readonly string[] = [
+  '--debug',
+  '--always-approve',
+  '--leader',
+  '--no-leader',
+  '--no-subagents',
+  '--no-plan',
+  '--disable-web-search',
+  '--trust',
+  '--no-memory',
+  '--minimal',
+  '--verbatim',
+];
+
+function isKnownBooleanFlag(name: string): boolean {
+  const canon = canonicalFlag(name);
+  return KNOWN_BOOLEAN_FLAGS.includes(name) || KNOWN_BOOLEAN_FLAGS.includes(canon);
+}
+
+function flagNameOf(token: string): string {
+  const eq = token.indexOf('=');
+  return eq >= 0 ? token.slice(0, eq) : token;
+}
+
+function canonicalFlag(name: string): string {
+  return FLAG_CANONICAL[name] ?? name;
+}
+
+function isRepeatableValueFlag(name: string): boolean {
+  const canon = canonicalFlag(name);
+  return REPEATABLE_VALUE_FLAGS.includes(name) || REPEATABLE_VALUE_FLAGS.includes(canon);
+}
+
+function isKnownValueFlag(name: string): boolean {
+  const canon = canonicalFlag(name);
+  return (
+    AGENT_VALUE_FLAGS.includes(name) ||
+    AGENT_VALUE_FLAGS.includes(canon) ||
+    TOP_LEVEL_VALUE_FLAGS.includes(name) ||
+    TOP_LEVEL_VALUE_FLAGS.includes(canon) ||
+    isRepeatableValueFlag(name)
+  );
+}
+
+function pairKey(name: string, value: string | undefined): string {
+  return `${canonicalFlag(name)}=${value ?? ''}`;
+}
+
+/**
+ * Flags already on the argv. Repeatable flags are tracked as flag+value
+ * pairs so a second `--plugin-dir /b` is kept and a second identical pair
+ * can be dropped. Single-value flags (and `--leader` / `--no-leader`) are
+ * tracked by option so a user extra cannot repeat what the extension set.
+ */
+function scanPresence(argv: readonly string[]): { options: Set<string>; pairs: Set<string> } {
+  const options = new Set<string>();
+  const pairs = new Set<string>();
+  for (let i = 0; i < argv.length; i++) {
+    const tok = argv[i];
+    if (!tok || tok === '-' || !tok.startsWith('-')) {
       continue;
     }
-    const takesValue =
-      !f.includes('=') && TOP_LEVEL_VALUE_FLAGS.includes(f) && i + 1 < src.length;
-    if (f.startsWith('-') && has(f.split('=')[0])) {
-      if (takesValue) {
-        i++; // drop the value of a skipped duplicate
+    const name = flagNameOf(tok);
+    const canon = canonicalFlag(name);
+    options.add(canon);
+    let value: string | undefined;
+    if (tok.includes('=')) {
+      value = tok.slice(tok.indexOf('=') + 1);
+    } else if (isKnownValueFlag(name) && i + 1 < argv.length) {
+      value = argv[++i];
+    } else if (
+      !isKnownBooleanFlag(name) &&
+      i + 1 < argv.length &&
+      argv[i + 1] &&
+      !argv[i + 1].startsWith('-')
+    ) {
+      value = argv[++i];
+    }
+    const repeatable = isRepeatableValueFlag(name) || (!isKnownValueFlag(name) && value !== undefined);
+    if (repeatable) {
+      pairs.add(pairKey(canon, value));
+    }
+  }
+  return { options, pairs };
+}
+
+function optionBlocked(seen: { options: Set<string> }, name: string): boolean {
+  const canon = canonicalFlag(name);
+  if (seen.options.has(canon)) {
+    return true;
+  }
+  const conflicts = FLAG_CONFLICTS[name] ?? FLAG_CONFLICTS[canon] ?? [];
+  return conflicts.some((c) => seen.options.has(canonicalFlag(c)));
+}
+
+/**
+ * Append flag/value groups. A repeatable flag keeps every distinct value.
+ * A flag the extension or an earlier arg already set is dropped together
+ * with its value, so 1.0.97 does not see the same option twice and a
+ * dropped value is not left behind as a bare argument.
+ */
+function appendGrouped(src: readonly string[], dest: string[], present: string[]): void {
+  for (let i = 0; i < src.length; i++) {
+    const tok = src[i];
+    if (!tok) {
+      continue;
+    }
+    if (tok === '-' || !tok.startsWith('-')) {
+      dest.push(tok);
+      present.push(tok);
+      continue;
+    }
+    const name = flagNameOf(tok);
+    const inline = tok.includes('=');
+    let value: string | undefined;
+    let takeNext = false;
+    if (inline) {
+      value = tok.slice(tok.indexOf('=') + 1);
+    } else if (isKnownValueFlag(name) && i + 1 < src.length) {
+      value = src[i + 1];
+      takeNext = true;
+    } else if (
+      !isKnownBooleanFlag(name) &&
+      i + 1 < src.length &&
+      src[i + 1] &&
+      !src[i + 1].startsWith('-')
+    ) {
+      value = src[i + 1];
+      takeNext = true;
+    }
+    const repeatable = isRepeatableValueFlag(name) || (!isKnownValueFlag(name) && value !== undefined);
+    const seen = scanPresence(present);
+    const skip = repeatable
+      ? seen.pairs.has(pairKey(name, value))
+      : optionBlocked(seen, name);
+    if (skip) {
+      if (takeNext) {
+        i++;
       }
       continue;
     }
-    dest.push(f);
-    if (takesValue) {
+    dest.push(tok);
+    present.push(tok);
+    if (takeNext) {
       dest.push(src[i + 1]);
+      present.push(src[i + 1]);
       i++;
     }
   }
@@ -176,6 +353,9 @@ export function buildAgentArgsFromConfig(
     agentLevel.push('--debug'); // exists on both levels; agent-level as before
   }
   // Raw extra args stay agent-level (advanced; user controls placement).
+  // Repeatable flags (--plugin-dir) keep every value. buildAgentArgv drops a
+  // second copy of a flag this function already set, so CLI 1.0.97 does not
+  // abort on a repeated option.
   for (const e of cfg.extraCliArgs ?? []) {
     if (e) {
       agentLevel.push(e);
@@ -237,13 +417,13 @@ export function buildAgentArgv(options: AgentArgOptions = {}): string[] {
     flags.push('--always-approve');
   }
 
-  for (const f of options.extraFlags ?? []) {
-    if (f && !has(f)) {
-      flags.push(f);
-    }
-  }
+  // Settings and extension flags are already in `flags` / about to be in
+  // `topFlags`. They win over user extras: a second copy would abort CLI 1.0.97.
+  const presentForTop = [...args, ...flags];
+  appendGrouped(options.topLevelFlags ?? [], topFlags, presentForTop);
 
-  appendFlagGroups(options.topLevelFlags ?? [], topFlags, has);
+  const presentForExtra = [...args, ...flags, ...topFlags];
+  appendGrouped(options.extraFlags ?? [], flags, presentForExtra);
 
   // Agent-level flags belong on `agent`, not on the `stdio` subcommand
   const agentIdx = args.findIndex((a) => a === 'agent');

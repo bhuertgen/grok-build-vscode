@@ -17,7 +17,7 @@ Architecture: [ARCHITECTURE.md](./ARCHITECTURE.md) · Multi-agent: [MULTI_AGENT.
 1. **VS Code** ≥ 1.90 (or compatible, e.g. Cursor)  
 2. **Grok Build CLI** installed and signed in  
    - Docs: https://x.ai/cli  
-   - Check: `grok --version` — **1.0.92 or newer recommended** (tested with **1.0.92 stable**); older 1.0.x works with a warning banner  
+   - Check: `grok --version` — **1.0.97 or newer recommended** (tested with **1.0.97 stable**, build 945b2101f8a1); older 1.0.x works with a warning banner  
 3. Optional for development: **Node.js** ≥ 18  
 
 ### Install the extension
@@ -81,7 +81,7 @@ code --install-extension grok-build-vscode-x.y.z.vsix
 
 | Element | Role |
 |---------|------|
-| **Tabs** | Multiple sessions; `+` new; `↺` history for this project |
+| **Status** | Ready / working, mode, and after a turn the token line (`12.0k / 500.0k tok`). Grok CLI 1.0.97 sends that on the finished turn, not as `usage_update`. |
 | **Model / Perm / Execute** | Model, UI permission mode, Plan ↔ Execute |
 | **Tool rows** | Compact, expandable; completed tools often grouped. A cancelled call shows **Cancelled** (neutral dot, no spinner) and is not grouped as done. |
 | **`+`** | Insert: context, image, active file |
@@ -359,7 +359,7 @@ Install walkthrough also lists these: [INSTALL_VSIX.md §7](./INSTALL_VSIX.md#7-
 | `noMemory` | `false` | **Deprecated** → use `memory: "off"`. Still mapped to `GROK_MEMORY=0` when `memory` is `default`. |
 | `experimentalMemory` | `false` | **Deprecated** → use `memory: "on"`. Still mapped to `GROK_MEMORY=1` when `memory` is `default` (`noMemory` wins). |
 | `disableWebSearch` | `false` | `--disable-web-search` |
-| `sandbox` | `""` | `--sandbox <PROFILE>` as a free string (also env `GROK_SANDBOX`). Built-in profiles: `off` (default), `workspace`, `devbox`, `read-only`, `strict`, and **`minimal`** (CLI ≥ 1.0.82, in stable 1.0.88). `minimal` is the small base for a custom profile: the agent can read the launch folder, `~/.grok`, and the system paths it needs to start, and it can write `~/.grok/sessions`, not the launch folder. Child-process network is blocked on Linux. A custom profile in `~/.grok/sandbox.toml` or `.grok/sandbox.toml` is selected by the same name. Its **`workspace_write`** option (CLI ≥ 1.0.82) is a boolean: `true` adds write access to the folder Grok started in, `false` removes the base profile's grant, and omitting it keeps the base. This setting passes the profile name only. |
+| `sandbox` | `""` | `--sandbox <PROFILE>` as a free string (also env `GROK_SANDBOX`). Built-in profiles: `off` (default), `workspace`, `devbox`, `read-only`, `strict`, and **`minimal`** (CLI ≥ 1.0.82, in stable 1.0.88). On CLI 1.0.97+, **`enabled`** and **`disabled`** are built-in values and do not need a custom profile: `enabled` runs `workspace`, `disabled` runs `off`. A `[profiles.enabled]` or `[profiles.disabled]` in your `~/.grok/sandbox.toml` still takes that flag. `minimal` is the small base for a custom profile: the agent can read the launch folder, `~/.grok`, and the system paths it needs to start, and it can write `~/.grok/sessions`, not the launch folder. Child-process network is blocked on Linux. A custom profile in `~/.grok/sandbox.toml` or `.grok/sandbox.toml` is selected by the same name. Its **`workspace_write`** option (CLI ≥ 1.0.82) is a boolean: `true` adds write access to the folder Grok started in, `false` removes the base profile's grant, and omitting it keeps the base. This setting passes the profile name only. |
 | `tools` | `""` | `--tools` allow-list (comma-separated) |
 | `disallowedTools` | `""` | `--disallowed-tools` |
 | `rules` | `""` | `--rules` extra system rules |

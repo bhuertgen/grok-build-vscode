@@ -294,6 +294,23 @@ export interface PromptResponse {
   _meta?: Record<string, unknown> & {
     cancellationCategory?: string;
     cancellationContext?: { reason?: string; hook_name?: string };
+    /**
+     * PromptResponseMeta on CLI 1.0.97. `totalTokens` is the turn total.
+     * `inputTokens` is the full prompt sum (also sent as `_meta.usage.inputTokens`).
+     * `totalContextTokens`, when present, is the model context window.
+     */
+    totalTokens?: number;
+    totalContextTokens?: number;
+    inputTokens?: number;
+    outputTokens?: number;
+    reasoningTokens?: number;
+    modelId?: string;
+    usage?: {
+      totalTokens?: number;
+      inputTokens?: number;
+      outputTokens?: number;
+      totalContextTokens?: number;
+    };
   };
 }
 
@@ -419,6 +436,27 @@ export type SessionUpdate =
       used: number;
       size: number;
       cost?: { amount: number; currency: string };
+    }
+  | {
+      /**
+       * CLI 1.0.97 sends token totals here. `usage_update` is not sent.
+       * `usage` is the turn's Usage / ResponseUsage object.
+       */
+      sessionUpdate: 'turn_completed' | 'turn_usage';
+      usage?: {
+        totalTokens?: number;
+        total_tokens?: number;
+        inputTokens?: number;
+        input_tokens?: number;
+        outputTokens?: number;
+        output_tokens?: number;
+        thoughtTokens?: number;
+        cachedWriteTokens?: number;
+        totalContextTokens?: number;
+        cost?: { amount: number; currency: string };
+      };
+      stop_reason?: string;
+      stopReason?: string;
     }
   | {
       sessionUpdate: 'config_option_update';

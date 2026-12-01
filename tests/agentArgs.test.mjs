@@ -171,6 +171,58 @@ describe('buildAgentArgsFromConfig: top-level flags before agent (#37)', () => {
     const args = buildAgentArgsFromConfig({ extraCliArgs: ['--plugin-dir', '/tmp/p'] }, ['agent', 'stdio']);
     assert.deepEqual(args, ['agent', '--no-leader', '--plugin-dir', '/tmp/p', 'stdio']);
   });
+
+  it('keeps each --plugin-dir value (#21)', () => {
+    const args = buildAgentArgsFromConfig(
+      { extraCliArgs: ['--plugin-dir', '/a', '--plugin-dir', '/b'] },
+      ['agent', 'stdio']
+    );
+    assert.deepEqual(args, [
+      'agent',
+      '--no-leader',
+      '--plugin-dir',
+      '/a',
+      '--plugin-dir',
+      '/b',
+      'stdio',
+    ]);
+  });
+
+  it('keeps --plugin-dir=path pairs and drops an identical pair', () => {
+    const distinct = buildAgentArgsFromConfig(
+      { extraCliArgs: ['--plugin-dir=/a', '--plugin-dir=/b'] },
+      ['agent', 'stdio']
+    );
+    assert.ok(distinct.includes('--plugin-dir=/a'));
+    assert.ok(distinct.includes('--plugin-dir=/b'));
+    const same = buildAgentArgsFromConfig(
+      { extraCliArgs: ['--plugin-dir', '/a', '--plugin-dir', '/a'] },
+      ['agent', 'stdio']
+    );
+    assert.deepEqual(same, ['agent', '--no-leader', '--plugin-dir', '/a', 'stdio']);
+  });
+
+  it('does not repeat a flag the extension already set (CLI 1.0.97)', () => {
+    const args = buildAgentArgsFromConfig(
+      {
+        reasoningEffort: 'high',
+        sandbox: 'workspace',
+        extraCliArgs: ['--model', 'other', '--effort', 'low', '--sandbox', 'enabled', '--leader', '--debug'],
+      },
+      ['agent', 'stdio'],
+      'grok-4.6'
+    );
+    assert.equal(args.filter((a) => a === '-m' || a === '--model').length, 1);
+    assert.equal(args.filter((a) => a === '--sandbox').length, 1);
+    assert.equal(args.filter((a) => a === '--reasoning-effort' || a === '--effort').length, 1);
+    assert.ok(args.includes('grok-4.6') && !args.includes('other'));
+    assert.ok(args.includes('high') && !args.includes('low'));
+    assert.ok(args.includes('workspace') && !args.includes('enabled'));
+    assert.ok(args.includes('--no-leader') && !args.includes('--leader'));
+    assert.ok(args.includes('--debug'));
+    assert.ok(args.indexOf('--sandbox') < args.indexOf('agent'));
+    assert.ok(args.indexOf('--debug') > args.indexOf('agent') && args.indexOf('--debug') < args.indexOf('stdio'));
+  });
 });
 
 describe('top-level flag helpers', () => {
@@ -196,6 +248,14 @@ describe('top-level flag helpers', () => {
   it('buildAgentArgv topLevelFlags keeps value pairs even if value starts with -', () => {
     const args = buildAgentArgv({ topLevelFlags: ['--rules', '-x', '--no-plan'], noLeader: false });
     assert.deepEqual(args, ['--rules', '-x', '--no-plan', 'agent', 'stdio']);
+  });
+
+  it('keeps repeated --add-dir values and drops an identical pair (#21)', () => {
+    const args = buildAgentArgv({
+      topLevelFlags: ['--add-dir', '/a', '--add-dir', '/b', '--add-dir', '/a'],
+      noLeader: false,
+    });
+    assert.deepEqual(args, ['--add-dir', '/a', '--add-dir', '/b', 'agent', 'stdio']);
   });
 });
 

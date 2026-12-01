@@ -109,6 +109,13 @@ import {
 import { formatDisconnectNotice } from '../acp/stderrTail';
 import { planModeTooOldHint, resolveInitialMode } from '../util/initialMode';
 import { permissionRuleNoticeFromMeta } from '../util/permissionRuleWarnings';
+import {
+  contextWindowTokens,
+  mergeUsage,
+  usageFromPromptMeta,
+  usageFromSessionUpdate,
+  type UsagePatch,
+} from '../util/usage';
 import { pushNotice } from '../util/restoreNotices';
 import { clearStaleStartErrors } from '../util/cliRecovery';
 import {
@@ -1394,6 +1401,7 @@ export class SessionManager extends EventEmitter {
           outcome.reason ?? ''
         );
       }
+      this.applyObservedUsage(state, usageFromPromptMeta(result?._meta));
       this.log.info('Prompt finished', localId, result.stopReason);
     } catch (err) {
       agentMsg.streaming = false;
@@ -2004,6 +2012,9 @@ export class SessionManager extends EventEmitter {
       const previous = state.model;
       const res = applyModelsUpdate(state.configOptions, update);
       if (!res) {
+        if (this.fillUsageContextWindow(state)) {
+          this.emitChange(localId);
+        }
         return;
       }
       const next = res.modelId;
@@ -2021,6 +2032,7 @@ export class SessionManager extends EventEmitter {
       if (res.modelId) {
         state.model = res.modelId;
       }
+      this.fillUsageContextWindow(state);
       this.emitChange(localId);
     });
     client.on('error', (err: Error) => {
@@ -2272,12 +2284,11 @@ export class SessionManager extends EventEmitter {
       return;
     }
 
-    if (kind === 'usage_update') {
-      state.usage = {
-        used: Number(u.used ?? 0),
-        size: Number(u.size ?? 0),
-        cost: u.cost as UsageInfo['cost'],
-      };
+    if (kind === 'usage_update' || kind === 'turn_completed' || kind === 'turn_usage') {
+      // 1.0.97 does not send usage_update. turn_completed.usage and the
+      // prompt result _meta carry the totals; usage_update still applies
+      // if a later CLI sends it.
+      this.applyObservedUsage(state, usageFromSessionUpdate(u));
       return;
     }
 
@@ -3019,6 +3030,40 @@ export class SessionManager extends EventEmitter {
    * the prompt response; later exits update or remove that line in place.
    * A replaced client clears the line instead of publishing its own processes.
    */
+  /**
+   * Footer tokens. A turn total without a window keeps the previous window,
+   * or the current model's `totalContextTokens` from the catalog.
+   */
+  private applyObservedUsage(state: SessionState, patch: UsagePatch | undefined): void {
+    if (!patch) {
+      return;
+    }
+    let next = patch;
+    if (next.used != null && next.size == null) {
+      const window = contextWindowTokens(state.modelCatalog, state.model);
+      if (window) {
+        next = { ...next, size: window };
+      }
+    }
+    const merged = mergeUsage(state.usage, next);
+    if (merged) {
+      state.usage = merged;
+    }
+  }
+
+  /** Fill a missing context window once the model catalog names this model. */
+  private fillUsageContextWindow(state: SessionState): boolean {
+    if (!state.usage || state.usage.size > 0) {
+      return false;
+    }
+    const window = contextWindowTokens(state.modelCatalog, state.model);
+    if (!window) {
+      return false;
+    }
+    state.usage = { ...state.usage, size: window };
+    return true;
+  }
+
   private applyBackgroundNotice(
     state: SessionState,
     commands: readonly string[],
