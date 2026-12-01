@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.5 – 2026-12-01
+
 ### Added
 - `file://` links in assistant messages open like bare paths (Grok CLI 1.0.92). That includes percent-decoding, `#L12` / `#L12-L20`, `:line` / `:line:col`, markdown `[label](file://…)`, and Windows `file:///C:/…`. The same workspace and outside-workspace rules as a bare path apply.
 
