@@ -47,29 +47,29 @@ describe('assessCliCompat', () => {
     assert.match(a.message, /too old/i);
   });
 
-  it('1.0.92+ is ok (tested stable)', () => {
-    for (const v of ['grok 1.0.92 (b06756fd6256) [stable]', '1.0.93', '1.1.0']) {
+  it('1.0.97+ is ok (tested stable)', () => {
+    for (const v of ['grok 1.0.97 (945b2101f8a1)', 'grok 1.0.97 (945b2101f8a1) [stable]', '1.0.98', '1.1.0']) {
       const a = assessCliCompat({ detected: true, rawVersion: v });
       assert.equal(a.level, 'ok', v);
       assert.equal(a.usable, true);
       assert.equal(shouldShowCompatBanner(a.level), false);
-      assert.match(a.message, /≥ 1\.0\.92/);
+      assert.match(a.message, /≥ 1\.0\.97/);
     }
   });
 
-  it('soft floor follows the latest tested stable: 1.0.92', () => {
-    assert.equal(CLI_SOFT_MIN, '1.0.92');
-    assert.equal(CLI_TESTED_WITH, '1.0.92');
+  it('soft floor follows the latest tested stable: 1.0.97', () => {
+    assert.equal(CLI_SOFT_MIN, '1.0.97');
+    assert.equal(CLI_TESTED_WITH, '1.0.97');
     assert.equal(CLI_HARD_MIN, '1.0.0');
   });
 
-  it('1.0.0..1.0.91 is usable with soft warning recommending 1.0.92', () => {
-    for (const v of ['1.0.0', '1.0.52', '1.0.62', '1.0.67', '1.0.70', '1.0.77', 'grok 1.0.88 [stable]', '1.0.89', '1.0.91']) {
+  it('1.0.0..1.0.96 is usable with soft warning recommending 1.0.97', () => {
+    for (const v of ['1.0.0', '1.0.52', '1.0.62', '1.0.67', '1.0.70', '1.0.77', 'grok 1.0.88 [stable]', '1.0.89', '1.0.92', '1.0.96']) {
       const a = assessCliCompat({ detected: true, rawVersion: v });
       assert.equal(a.level, 'soft_warn', v);
       assert.equal(a.usable, true, v);
       assert.equal(shouldShowCompatBanner(a.level), true, v);
-      assert.match(a.message, /≥ 1\.0\.92 is recommended/, v);
+      assert.match(a.message, /≥ 1\.0\.97 is recommended/, v);
     }
   });
 
@@ -85,7 +85,7 @@ describe('assessCliCompat', () => {
 
   it('floors target CLI 1.0.x era', () => {
     assert.equal(CLI_HARD_MIN, '1.0.0');
-    assert.equal(CLI_SOFT_MIN, '1.0.92');
+    assert.equal(CLI_SOFT_MIN, '1.0.97');
   });
 
   it('soft_warn when below soft but above hard', () => {

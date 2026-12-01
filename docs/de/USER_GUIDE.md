@@ -18,7 +18,7 @@ Architektur: [ARCHITECTURE.md](./ARCHITECTURE.md) · Multi-Agent: [MULTI_AGENT.m
 1. **VS Code** ≥ 1.90 (oder kompatibel, z. B. Cursor)  
 2. **Grok Build CLI** installiert und eingeloggt  
    - Docs: https://x.ai/cli  
-   - Prüfen: `grok --version` — **1.0.92 oder neuer empfohlen** (getestet mit **1.0.92 stable**); ältere 1.0.x laufen mit Warnbanner  
+   - Prüfen: `grok --version` — **1.0.97 oder neuer empfohlen** (getestet mit **1.0.97 stable**, Build 945b2101f8a1); ältere 1.0.x laufen mit Warnbanner  
 3. Optional zum Entwickeln: **Node.js** ≥ 18  
 
 ### Extension installieren
@@ -83,7 +83,7 @@ code --install-extension grok-build-vscode-x.y.z.vsix
 
 | Element | Funktion |
 |---------|----------|
-| **Tabs** | Mehrere Sessions; `+` neu; `↺` History dieses Projekts |
+| **Status** | Ready / Working, Modus, und nach einem Turn die Tokenzeile (`12.0k / 500.0k tok`). Grok CLI 1.0.97 schickt das am Ende des Turns, nicht als `usage_update`. |
 | **Model / Perm / Execute** | Modell, UI-Permission-Modus, Plan ↔ Execute |
 | **Tool-Zeilen** | Kompakt, aufklappbar; abgeschlossene Tools oft gruppiert. Ein abgebrochener Aufruf zeigt **Cancelled** (neutraler Punkt, kein Spinner) und wird nicht als erledigt gruppiert. |
 | **`+`** | Einfügen: Kontext, Bild, aktive Datei |
@@ -361,7 +361,7 @@ Auch in der Installationsanleitung: [INSTALL_VSIX.md §7](./INSTALL_VSIX.md#7-em
 | `noMemory` | `false` | **Veraltet** → `memory: "off"` verwenden. Wird weiter als `GROK_MEMORY=0` gemappt, wenn `memory` = `default`. |
 | `experimentalMemory` | `false` | **Veraltet** → `memory: "on"` verwenden. Wird weiter als `GROK_MEMORY=1` gemappt, wenn `memory` = `default` (`noMemory` hat Vorrang). |
 | `disableWebSearch` | `false` | `--disable-web-search` |
-| `sandbox` | `""` | `--sandbox <PROFILE>` als freier String (auch Env `GROK_SANDBOX`). Eingebaute Profile: `off` (Default), `workspace`, `devbox`, `read-only`, `strict` und **`minimal`** (CLI ≥ 1.0.82, in Stable 1.0.88). `minimal` ist die kleine Basis für ein eigenes Profil: der Agent darf den Startordner, `~/.grok` und die Systempfade lesen, die er zum Start braucht, und er darf `~/.grok/sessions` schreiben, nicht den Startordner. Kindprozess-Netzwerk ist unter Linux gesperrt. Ein eigenes Profil in `~/.grok/sandbox.toml` oder `.grok/sandbox.toml` wird über denselben Namen gewählt. Die Option **`workspace_write`** darin (CLI ≥ 1.0.82) ist ein Boolean: `true` erlaubt Schreiben im Ordner, in dem Grok gestartet wurde, `false` nimmt die Freigabe des Basisprofils weg, und ohne die Option bleibt das Basisprofil. Dieses Setting übergibt nur den Profilnamen. |
+| `sandbox` | `""` | `--sandbox <PROFILE>` als freier String (auch Env `GROK_SANDBOX`). Eingebaute Profile: `off` (Default), `workspace`, `devbox`, `read-only`, `strict` und **`minimal`** (CLI ≥ 1.0.82, in Stable 1.0.88). Ab CLI 1.0.97 sind **`enabled`** und **`disabled`** eingebaute Werte ohne eigenes Profil: `enabled` startet `workspace`, `disabled` startet `off`. Ein `[profiles.enabled]` oder `[profiles.disabled]` in der eigenen `~/.grok/sandbox.toml` gilt für dieses Flag weiterhin. `minimal` ist die kleine Basis für ein eigenes Profil: der Agent darf den Startordner, `~/.grok` und die Systempfade lesen, die er zum Start braucht, und er darf `~/.grok/sessions` schreiben, nicht den Startordner. Kindprozess-Netzwerk ist unter Linux gesperrt. Ein eigenes Profil in `~/.grok/sandbox.toml` oder `.grok/sandbox.toml` wird über denselben Namen gewählt. Die Option **`workspace_write`** darin (CLI ≥ 1.0.82) ist ein Boolean: `true` erlaubt Schreiben im Ordner, in dem Grok gestartet wurde, `false` nimmt die Freigabe des Basisprofils weg, und ohne die Option bleibt das Basisprofil. Dieses Setting übergibt nur den Profilnamen. |
 | `tools` | `""` | `--tools` Allow-List (kommagetrennt) |
 | `disallowedTools` | `""` | `--disallowed-tools` |
 | `rules` | `""` | `--rules` zusätzliche Systemregeln |

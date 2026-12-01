@@ -913,14 +913,19 @@
       );
     }
 
-    if (s.usage) {
-      const pct =
-        s.usage.size > 0
-          ? Math.round((s.usage.used / s.usage.size) * 100)
-          : 0;
-      let u = `${formatNum(s.usage.used)} / ${formatNum(s.usage.size)} tok (${pct}%)`;
-      if (s.usage.cost) {
-        u += ` · ${s.usage.cost.currency} ${s.usage.cost.amount.toFixed(4)}`;
+    // Filled from turn_completed.usage and the prompt result _meta
+    // (CLI 1.0.97 does not send usage_update). usage_update still maps
+    // onto the same used/size/cost fields.
+    if (s.usage && (s.usage.used > 0 || s.usage.size > 0)) {
+      let u;
+      if (s.usage.size > 0) {
+        const pct = Math.round((s.usage.used / s.usage.size) * 100);
+        u = `${formatNum(s.usage.used)} / ${formatNum(s.usage.size)} tok (${pct}%)`;
+      } else {
+        u = `${formatNum(s.usage.used)} tok`;
+      }
+      if (s.usage.cost && Number.isFinite(s.usage.cost.amount)) {
+        u += ` · ${s.usage.cost.currency} ${Number(s.usage.cost.amount).toFixed(4)}`;
       }
       els.usageText.textContent = u;
     } else {

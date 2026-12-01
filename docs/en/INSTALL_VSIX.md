@@ -202,7 +202,7 @@ The extension drives the **Grok Build CLI**. Without it you may see “CLI requi
 grok --version
 ```
 
-**1.0.92 or newer** is recommended (tested with **1.0.92 stable**); older 1.0.x versions work with a warning banner.
+**1.0.97 or newer** is recommended (tested with **1.0.97 stable**, build 945b2101f8a1); older 1.0.x versions work with a warning banner.
 
 If missing: command **Grok Build: Setup CLI…** or https://x.ai/cli
 

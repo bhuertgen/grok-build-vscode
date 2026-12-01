@@ -266,8 +266,14 @@ export async function activate(
     const busy = active?.busy ? '…' : '';
     const n = sessions?.processCount ?? 0;
     status.text = `Grok ${mode}${busy}`;
-    status.tooltip = active?.usage
-      ? `Grok Build · ${active.usage.used}/${active.usage.size} tokens · ${n} agent process(es) · ${snap.version ?? snap.cliPath}`
+    const usageTip =
+      active?.usage && (active.usage.used > 0 || active.usage.size > 0)
+        ? active.usage.size > 0
+          ? `${active.usage.used}/${active.usage.size} tokens`
+          : `${active.usage.used} tokens`
+        : '';
+    status.tooltip = usageTip
+      ? `Grok Build · ${usageTip} · ${n} agent process(es) · ${snap.version ?? snap.cliPath}`
       : `Grok Build · CLI ${snap.version ?? 'OK'} · ${n} process(es) · hybrid ACP`;
     status.command = 'grokBuild.openChat';
   };
